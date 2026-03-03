@@ -34,6 +34,8 @@ func doDeviceSpecificSet(socketKey string, setting string, arg1 string, arg2 str
 			return setPower(socketKey, arg1)
 		case "focus":
 			return setFocus(socketKey, arg1)
+		case "focusdistance":
+			return setFocusDistance(socketKey, arg1)
 		case "preset":
 			return setPresetRecall(socketKey, arg1)
 		case "calibrate":
@@ -74,6 +76,9 @@ func doDeviceSpecificGet(socketKey string, setting string, arg1 string, arg2 str
 			return value, err
 		case "focus":
 			value, err := getFocus(socketKey)
+			return value, err
+		case "focusdistance":
+			value, err := getFocusDistance(socketKey)
 			return value, err
 		case "ptzabsolute":
 			value, err := getPTZAbsolute(socketKey)
