@@ -13,6 +13,7 @@ import (
 
 // GLOBAL VARIABLES
 var sequenceNumber int = 0
+var autoTrackingLastUpdated map[string]time.Time = make(map[string]time.Time)
 
 // HELPER FUNCTIONS
 // Direct command to the camera to start tracking the sequence number from 0.
@@ -65,6 +66,16 @@ func convertAndSend(socketKey string, hexStr string) bool {
 	if err != nil {
 		errMsg := fmt.Sprintf(function + " DFK893 - Unable to convert hex to byte.")
 		framework.AddToErrors(socketKey, errMsg)
+	}
+
+	// Calling another command right after autotracking can cause the camera to crash. 
+	// Adding a delay to prevent this.
+	if _, ok := autoTrackingLastUpdated[socketKey]; ok {
+		if time.Since(autoTrackingLastUpdated[socketKey]) < 2*time.Second {
+			sleepTime := 2*time.Second - time.Since(autoTrackingLastUpdated[socketKey])
+			framework.Log(fmt.Sprintf("Waiting for auto tracking to finish. Sleeping for: %v", sleepTime))
+			time.Sleep(sleepTime)
+		}
 	}
 
 	framework.Log(fmt.Sprintf("Decoded Hex Sent: % x", decodedHex))
@@ -801,15 +812,13 @@ func setPresetRecallDo(socketKey string, state string) (string, error) {
 	// Calling a preset turns off autotracking, but the camera doesn't go to the called preset
 	// Turning off autotracking manually and waiting gives time for the preset command to work
 	if framework.CheckForEndPointInCache(socketKey, "autotracking") {
-		autotrackingState, _ := getAutoTracking(socketKey)
+		autotrackingState := framework.GetDeviceStateEndpoint(socketKey, "autotracking")
 
 		if autotrackingState == `"on"` {
-			time.Sleep(1 * time.Second)
 			_, err := setAutoTracking(socketKey, `"off"`)
 			if err == nil {
 				framework.SetDeviceStateEndpoint(socketKey,"autotracking",`"off"`)
 			}
-			time.Sleep(1 * time.Second)
 		}
 	}
 
@@ -1401,6 +1410,8 @@ func setAutoTrackingDo(socketKey string, state string) (string, error) {
 	autoTrackingHexString := "010000070000000081017E043A0" + autoTrackingValue + "FF"
 
 	sent := convertAndSend(socketKey, autoTrackingHexString)
+
+	autoTrackingLastUpdated[socketKey] = time.Now()
 
 	if !sent {
 		errMsg := fmt.Sprintf(function + " - dfji4k - error sending command")
