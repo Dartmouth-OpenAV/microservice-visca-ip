@@ -906,6 +906,142 @@ func setFocusDo(socketKey string, state string) (string, error) {
 	return "ok", nil
 }
 
+func getFocusDistance(socketKey string) (string, error) {
+	function := "getFocusDistance"
+
+	value := `"unknown"`
+	err := error(nil)
+	maxRetries := 2
+	for maxRetries > 0 {
+		value, err = getFocusDistanceDo(socketKey)
+		if value == `"unknown"` {
+			framework.Log(function + " - r7ks2pq retrying focus distance operation")
+			maxRetries--
+			time.Sleep(1 * time.Second)
+			if maxRetries == 0 {
+				errMsg := fmt.Sprintf(function + " - m4dn8xz - max retries reached")
+				framework.AddToErrors(socketKey, errMsg)
+			}
+		} else {
+			maxRetries = 0
+		}
+	}
+
+	return value, err
+}
+
+// Gets the camera's current focus position. Returns an integer 0 (Far) to 65535 (Near).
+func getFocusDistanceDo(socketKey string) (string, error) {
+	function := "getFocusDistanceDo"
+
+	focusDistanceHexStr := "011000050000000081090448FF"
+
+	sent := convertAndSend(socketKey, focusDistanceHexStr)
+
+	if !sent {
+		errMsg := fmt.Sprintf(function + " - p2xk9nv - error sending command")
+		framework.AddToErrors(socketKey, errMsg)
+		return `"unknown"`, errors.New(errMsg)
+	}
+
+	respArr, errMsg, err := readAndConvert(socketKey, "GET")
+
+	if err != nil {
+		return errMsg, err
+	}
+
+	framework.Log(function + " - Decoded Response: " + fmt.Sprintf("% x", respArr))
+
+	if len(respArr) > 100 {
+		errMsg := "length of respArr is greater than 100. Likely an error with camera. Resetting sequence number"
+		framework.AddToErrors(socketKey, errMsg)
+		resetSequenceNumber(socketKey)
+		clearInterface(socketKey)
+		return `"unknown"`, errors.New(errMsg)
+	}
+
+	focusValue := respArr[(len(respArr) - 5):(len(respArr) - 1)]
+	focusValueString := fmt.Sprintf("%x", focusValue)
+
+	focusDecimal, err := convertPaddedBytesToInts(focusValueString)
+	if err != nil {
+		return `"unknown"`, err
+	}
+
+	return fmt.Sprint(focusDecimal), nil
+}
+
+func setFocusDistance(socketKey string, value string) (string, error) {
+	function := "setFocusDistance"
+
+	result := "notok"
+	err := error(nil)
+	maxRetries := 2
+	for maxRetries > 0 {
+		result, err = setFocusDistanceDo(socketKey, value)
+		if result != "ok" {
+			framework.Log(function + " - q9vx3kd retrying focus distance operation")
+			maxRetries--
+			time.Sleep(1 * time.Second)
+			if maxRetries == 0 {
+				errMsg := fmt.Sprintf(function + " - n8wj2ht - max retries reached")
+				framework.AddToErrors(socketKey, errMsg)
+			}
+		} else {
+			maxRetries = 0
+		}
+	}
+
+	return result, err
+}
+
+// Sets the camera's focus position directly. Value is an integer 0 (Far) to 65535 (Near).
+func setFocusDistanceDo(socketKey string, value string) (string, error) {
+	function := "setFocusDistanceDo"
+
+	var focusPosition int
+	err := json.Unmarshal([]byte(value), &focusPosition)
+	if err != nil {
+		errMsg := function + " - b5mx7nk - error parsing focus position value: " + value
+		framework.AddToErrors(socketKey, errMsg)
+		return errMsg, errors.New(errMsg)
+	}
+
+	if focusPosition < 0 || focusPosition > 65535 {
+		errMsg := fmt.Sprintf(function+" - c3jn6pw - focus position %d out of range 0-65535", focusPosition)
+		framework.AddToErrors(socketKey, errMsg)
+		return errMsg, errors.New(errMsg)
+	}
+
+	focusHex := convertIntsToPaddedBytes(focusPosition)
+	focusDistanceHexStr := "010000090000000081010448" + focusHex + "FF"
+
+	sent := convertAndSend(socketKey, focusDistanceHexStr)
+
+	if !sent {
+		errMsg := fmt.Sprintf(function + " - d7yz4qr - error sending command")
+		framework.AddToErrors(socketKey, errMsg)
+		return errMsg, errors.New(errMsg)
+	}
+
+	respArr, errMsg, err := readAndConvert(socketKey, "SET")
+	framework.Log(function + " - Decoded response: " + fmt.Sprintf("% x", respArr))
+
+	if err != nil {
+		return errMsg, err
+	}
+
+	if len(respArr) > 100 {
+		errMsg := "length of respArr is greater than 100. Likely an error with camera. Resetting sequence number"
+		framework.AddToErrors(socketKey, errMsg)
+		resetSequenceNumber(socketKey)
+		clearInterface(socketKey)
+		return "notok", errors.New(errMsg)
+	}
+
+	return "ok", nil
+}
+
 func setCalibrate(socketKey string) (string, error) {
 	function := "setCalibrate"
 
