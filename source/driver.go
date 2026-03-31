@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
 	"github.com/Dartmouth-OpenAV/microservice-framework/framework"
 )
 
@@ -43,7 +44,7 @@ func resetSequenceNumber(socketKey string) (string, error) {
 
 	resp, errMsg, err := readAndConvert(socketKey, "SET")
 
-	if err != nil{
+	if err != nil {
 		return errMsg, err
 	}
 
@@ -53,6 +54,7 @@ func resetSequenceNumber(socketKey string) (string, error) {
 
 	return "No error", nil
 }
+
 // Converts from a hex string to a byte array, maintains the sequence number, and sends the command to the camera.
 func convertAndSend(socketKey string, hexStr string) bool {
 	function := "convertAndSend"
@@ -68,7 +70,7 @@ func convertAndSend(socketKey string, hexStr string) bool {
 		framework.AddToErrors(socketKey, errMsg)
 	}
 
-	// Calling another command right after autotracking can cause the camera to crash. 
+	// Calling another command right after autotracking can cause the camera to crash.
 	// Adding a delay to prevent this.
 	if _, ok := autoTrackingLastUpdated[socketKey]; ok {
 		if time.Since(autoTrackingLastUpdated[socketKey]) < 2*time.Second {
@@ -89,6 +91,7 @@ func convertAndSend(socketKey string, hexStr string) bool {
 
 	return sent
 }
+
 // Reads a response from the camera, removes extra 0s past the terminator, and checks for VISCA error codes.
 func readAndConvert(socketKey string, funcType string) ([]byte, string, error) {
 	function := "readAndConvert"
@@ -96,7 +99,7 @@ func readAndConvert(socketKey string, funcType string) ([]byte, string, error) {
 		resp := framework.ReadLineFromSocket(socketKey)
 
 		arr := make([]byte, 0)
-		
+
 		// Normally, there is an acknowledgement response or error message.
 		// AVer Set Power was returning a blank response.
 		if resp == "" {
@@ -117,7 +120,7 @@ func readAndConvert(socketKey string, funcType string) ([]byte, string, error) {
 		for index := range decodedByteArray {
 			arr = append(arr, decodedByteArray[index])
 			if decodedByteArray[index] == 0xFF {
-				if index > 3 && index < 8{ 
+				if index > 3 && index < 8 {
 					continue
 				} else {
 					break
@@ -126,7 +129,7 @@ func readAndConvert(socketKey string, funcType string) ([]byte, string, error) {
 		}
 		// Check for VISCA error codes
 		errMsg, err := determineErrorCode(socketKey, arr)
-		if err != nil{
+		if err != nil {
 			return arr, errMsg, err
 		}
 
@@ -136,12 +139,12 @@ func readAndConvert(socketKey string, funcType string) ([]byte, string, error) {
 
 		//Skip the sequence number check for SETs. Not necessary for ack or completion responses.
 		//Only holds up other commands while waiting for a completion response.
-		if funcType == "SET"{
+		if funcType == "SET" {
 			return arr, "No error", nil
 		}
 
 		// Find and convert the sequence number in the response
-		responseSequenceNumber, err := strconv.ParseInt(convertedArr[8:16],16,32)
+		responseSequenceNumber, err := strconv.ParseInt(convertedArr[8:16], 16, 32)
 		framework.Log("Sequence numbers below")
 		framework.Log(fmt.Sprint(responseSequenceNumber))
 		framework.Log(fmt.Sprint(sequenceNumber))
@@ -151,7 +154,7 @@ func readAndConvert(socketKey string, funcType string) ([]byte, string, error) {
 			return arr, errMsg, errors.New(errMsg)
 		}
 		// Make sure the sequence number in the response matches the one sent in the command
-		if responseSequenceNumber == int64(sequenceNumber){
+		if responseSequenceNumber == int64(sequenceNumber) {
 			return arr, "No error", nil
 		}
 		// If the sequence numbers don't match, the loop will try to read again.
@@ -159,6 +162,7 @@ func readAndConvert(socketKey string, funcType string) ([]byte, string, error) {
 	errMsg := function + "34dm4j - Read failed after 3 attempts"
 	return nil, errMsg, errors.New(errMsg)
 }
+
 // Checks if a camera response matches the format for a VISCA error.
 func determineErrorCode(socketKey string, response []byte) (string, error) {
 	camAddress := fmt.Sprintf("%x", response[len(response)-4])
@@ -201,6 +205,7 @@ func determineErrorCode(socketKey string, response []byte) (string, error) {
 
 	return "Not an error", nil
 }
+
 // Increases the sequence number that is used to match a command with the camera's response.
 func maintainSequenceNumber(cmdString string) string {
 	sequenceNumber += 1
@@ -211,9 +216,10 @@ func maintainSequenceNumber(cmdString string) string {
 
 	cmdString = hexStr1 + sequenceHex + hexStr2
 	framework.Log("cmdString: " + cmdString)
-	
+
 	return cmdString
 }
+
 // Converts an int to a hex string of length 8 with padded 0s. For example, 100 will be converted to 00000604
 func convertIntsToPaddedBytes(cmdInt int) string {
 
@@ -235,18 +241,19 @@ func convertIntsToPaddedBytes(cmdInt int) string {
 
 	//add padded 0s
 	byteString := ""
-	for idx := range(cmdHex){
+	for idx := range cmdHex {
 		byteString = byteString + "0" + string(cmdHex[idx])
 	}
 
 	return byteString
 }
+
 // Converts a hex string with padded 0s to an int. For example, 00000604 will be converted to 100.
 func convertPaddedBytesToInts(respString string) (int64, error) {
 	//Ignore the padded 0s
 	respHexString := ""
-	for index := range(respString){
-		if index%2 != 0{
+	for index := range respString {
+		if index%2 != 0 {
 			respHexString = respHexString + string(respString[index])
 		}
 	}
@@ -276,25 +283,26 @@ func convertPaddedBytesToInts(respString string) (int64, error) {
 
 	return finalValue, nil
 }
+
 // Validating that zoom and pan/tilt speeds are within the right range.
 func validateSpeedValues(panTiltSpeedValue float64, zoomSpeedValue float64) (string, string, error) {
 	zoomSpeedString := ""
 	panTiltSpeedString := ""
-	
-	if (panTiltSpeedValue < 1 || panTiltSpeedValue > 14 ) {
+
+	if panTiltSpeedValue < 1 || panTiltSpeedValue > 14 {
 		framework.Log("Pan/Tilt speed out of acceptable range of 1-14. Setting to default of 5")
 		panTiltSpeedString = "05"
-	}else {
+	} else {
 		panTiltSpeedString = strconv.FormatFloat(panTiltSpeedValue, 'f', -1, 32)
 		if panTiltSpeedValue < 10 {
 			panTiltSpeedString = "0" + panTiltSpeedString
 		}
 	}
 
-	if (zoomSpeedValue < 0 || zoomSpeedValue > 7 ) {
+	if zoomSpeedValue < 0 || zoomSpeedValue > 7 {
 		framework.Log("Zoom speed out of acceptable range of 0-7. Setting to default of 2")
 		zoomSpeedString = "2"
-	}else {
+	} else {
 		zoomSpeedString = strconv.FormatFloat(zoomSpeedValue, 'f', -1, 32)
 	}
 
@@ -305,9 +313,9 @@ func validateSpeedValues(panTiltSpeedValue float64, zoomSpeedValue float64) (str
 
 // GET Functions
 // Clears the command buffer in the camera.
-func clearInterface(socketKey string) (string, error){
-	function:= "clearInterface"
-	
+func clearInterface(socketKey string) (string, error) {
+	function := "clearInterface"
+
 	clearHexStr := "010000050000000081010001ff"
 
 	sent := convertAndSend(socketKey, clearHexStr)
@@ -320,11 +328,11 @@ func clearInterface(socketKey string) (string, error){
 
 	resp, errMsg, err := readAndConvert(socketKey, "SET")
 
-	if err != nil{
+	if err != nil {
 		return errMsg, err
 	}
 
-	framework.Log(function + " - Decoded Response: "+ fmt.Sprintf("% x", resp))
+	framework.Log(function + " - Decoded Response: " + fmt.Sprintf("% x", resp))
 
 	return fmt.Sprintf("% x", resp), nil
 }
@@ -352,6 +360,7 @@ func getPower(socketKey string) (string, error) {
 
 	return value, err
 }
+
 // Gets the camera's current power state. Returns "On" or "Off"
 func getPowerDo(socketKey string) (string, error) {
 	function := "getPowerDo"
@@ -368,13 +377,13 @@ func getPowerDo(socketKey string) (string, error) {
 
 	respArr, errMsg, err := readAndConvert(socketKey, "GET")
 
-	if err != nil{
+	if err != nil {
 		return errMsg, err
 	}
 
 	value := `"unknown"`
 	resp := respArr[len(respArr)-2]
-	framework.Log(function + " - Decoded Response: "+ fmt.Sprintf("% x", respArr))
+	framework.Log(function + " - Decoded Response: " + fmt.Sprintf("% x", respArr))
 
 	if len(respArr) > 100 {
 		errMsg := "length of respArr is greater than 100. Likely an error with camera. Resetting sequence number"
@@ -389,7 +398,7 @@ func getPowerDo(socketKey string) (string, error) {
 	} else if resp == 3 {
 		value = `"off"`
 	} else {
-		errMsg := fmt.Sprintf(function + socketKey+" - can't interpret response")
+		errMsg := fmt.Sprintf(function + socketKey + " - can't interpret response")
 		framework.AddToErrors(socketKey, errMsg)
 		return errMsg, errors.New(errMsg)
 	}
@@ -422,6 +431,7 @@ func getPresetNumber(socketKey string) (string, error) {
 
 	return value, err
 }
+
 // Gets the preset number that the camera was last set to. Returns the preset number.
 func getPresetNumberDo(socketKey string) (string, error) {
 	function := "getPresetNumberDo"
@@ -439,7 +449,7 @@ func getPresetNumberDo(socketKey string) (string, error) {
 	respArr, errMsg, err := readAndConvert(socketKey, "GET")
 	framework.Log("respARR: " + fmt.Sprintf("%x", respArr))
 
-	if err != nil{
+	if err != nil {
 		return errMsg, err
 	}
 
@@ -490,6 +500,7 @@ func getFocus(socketKey string) (string, error) {
 
 	return value, err
 }
+
 // Gets the camera's current focus mode. Returns "auto" or "manual".
 func getFocusDo(socketKey string) (string, error) {
 	function := "getFocusDo"
@@ -505,8 +516,8 @@ func getFocusDo(socketKey string) (string, error) {
 	}
 
 	respArr, errMsg, err := readAndConvert(socketKey, "GET")
-	
-	if err != nil{
+
+	if err != nil {
 		return errMsg, err
 	}
 
@@ -537,7 +548,7 @@ func getFocusDo(socketKey string) (string, error) {
 	// If we got here, the response was good, so successful return with the state indication
 	return fmt.Sprintf(value), nil
 }
-	
+
 func getPTZAbsolute(socketKey string) (string, error) {
 	function := "getPTZAbsolute"
 
@@ -557,6 +568,7 @@ func getPTZAbsolute(socketKey string) (string, error) {
 
 	return value, err
 }
+
 // Gets the camera's current pan/tilt coordinates. Returns the values as a string "{"pan": value, "tilt": value, "zoom": value}"
 func getPTZAbsoluteDo(socketKey string) (string, error) {
 	function := "getPTZAbsoluteDo"
@@ -572,8 +584,8 @@ func getPTZAbsoluteDo(socketKey string) (string, error) {
 	}
 
 	respArr, errMsg, err := readAndConvert(socketKey, "GET")
-	
-	if err != nil{
+
+	if err != nil {
 		return errMsg, err
 	}
 	framework.Log("Response for PT: " + fmt.Sprintf("%x", respArr))
@@ -592,12 +604,12 @@ func getPTZAbsoluteDo(socketKey string) (string, error) {
 	tiltValueString := fmt.Sprintf("%x", tiltValue)
 
 	panDecimal, err := convertPaddedBytesToInts(panValueString)
-	if err != nil{
+	if err != nil {
 		return `"unknown"`, err
 	}
 
 	tiltDecimal, err := convertPaddedBytesToInts(tiltValueString)
-	if err != nil{
+	if err != nil {
 		return `"unknown"`, err
 	}
 
@@ -612,8 +624,8 @@ func getPTZAbsoluteDo(socketKey string) (string, error) {
 	}
 
 	respArr, errMsg, err = readAndConvert(socketKey, "GET")
-	framework.Log("Response for Zoom:" + fmt.Sprintf("%x",respArr))
-	if err != nil{
+	framework.Log("Response for Zoom:" + fmt.Sprintf("%x", respArr))
+	if err != nil {
 		return errMsg, err
 	}
 	if len(respArr) > 100 {
@@ -632,7 +644,7 @@ func getPTZAbsoluteDo(socketKey string) (string, error) {
 		return `"unknown"`, err
 	}
 
-	ptzCoordinates := "{\"pan\":" + fmt.Sprint(panDecimal) + ",\"tilt\":" + fmt.Sprint(tiltDecimal) + ",\"zoom\":" + fmt.Sprint(zoomDecimal) +"}"
+	ptzCoordinates := "{\"pan\":" + fmt.Sprint(panDecimal) + ",\"tilt\":" + fmt.Sprint(tiltDecimal) + ",\"zoom\":" + fmt.Sprint(zoomDecimal) + "}"
 
 	// If we got here, the response was good, so successful return with the state indication
 	return ptzCoordinates, nil
@@ -661,6 +673,7 @@ func getAutoTracking(socketKey string) (string, error) {
 
 	return value, err
 }
+
 // Gets the camera's autotracking state. Returns "On" or "Off"
 func getAutoTrackingDo(socketKey string) (string, error) {
 	function := "getAutoTrackingDo"
@@ -677,13 +690,13 @@ func getAutoTrackingDo(socketKey string) (string, error) {
 
 	respArr, errMsg, err := readAndConvert(socketKey, "GET")
 
-	if err != nil{
+	if err != nil {
 		return errMsg, err
 	}
 
 	value := `"unknown"`
 	resp := respArr[len(respArr)-2]
-	framework.Log(function + " - Decoded Response: "+ fmt.Sprintf("% x", respArr))
+	framework.Log(function + " - Decoded Response: " + fmt.Sprintf("% x", respArr))
 
 	if len(respArr) > 100 {
 		errMsg := "length of respArr is greater than 100. Likely an error with camera. Resetting sequence number"
@@ -698,7 +711,7 @@ func getAutoTrackingDo(socketKey string) (string, error) {
 	} else if resp == 0 {
 		value = `"off"`
 	} else {
-		errMsg := fmt.Sprintf(function + socketKey+" - can't interpret response")
+		errMsg := fmt.Sprintf(function + socketKey + " - can't interpret response")
 		framework.AddToErrors(socketKey, errMsg)
 		return errMsg, errors.New(errMsg)
 	}
@@ -733,6 +746,7 @@ func setPower(socketKey string, state string) (string, error) {
 
 	return value, err
 }
+
 // Sets power to on, off, or reboots.
 func setPowerDo(socketKey string, state string) (string, error) {
 	function := "setPowerDo"
@@ -765,7 +779,7 @@ func setPowerDo(socketKey string, state string) (string, error) {
 
 	framework.Log(function + " - Decoded response: " + fmt.Sprintf("% x", respArr))
 
-	if err != nil{
+	if err != nil {
 		return errMsg, err
 	}
 
@@ -804,6 +818,7 @@ func setPresetRecall(socketKey string, state string) (string, error) {
 
 	return value, err
 }
+
 // Moves the camera to a specifc preset number.
 func setPresetRecallDo(socketKey string, state string) (string, error) {
 	function := "setPresetRecallDo"
@@ -817,13 +832,13 @@ func setPresetRecallDo(socketKey string, state string) (string, error) {
 		if autotrackingState == `"on"` {
 			_, err := setAutoTracking(socketKey, `"off"`)
 			if err == nil {
-				framework.SetDeviceStateEndpoint(socketKey,"autotracking",`"off"`)
+				framework.SetDeviceStateEndpoint(socketKey, "autotracking", `"off"`)
 			}
 		}
 	}
 
 	presetHexStr := "01000007000000008101043F020" + string(state) + "FF"
-	
+
 	sent := convertAndSend(socketKey, presetHexStr)
 
 	if !sent {
@@ -834,8 +849,8 @@ func setPresetRecallDo(socketKey string, state string) (string, error) {
 
 	respArr, errMsg, err := readAndConvert(socketKey, "SET")
 	framework.Log(function + " - Decoded response: " + fmt.Sprintf("% x", respArr))
-	
-	if err != nil{
+
+	if err != nil {
 		return errMsg, err
 	}
 
@@ -873,6 +888,7 @@ func setFocus(socketKey string, state string) (string, error) {
 
 	return value, err
 }
+
 // Sets the camera's focus to auto, manual, or triggers the one-push autofocus.
 func setFocusDo(socketKey string, state string) (string, error) {
 	function := "setFocusDo"
@@ -899,8 +915,8 @@ func setFocusDo(socketKey string, state string) (string, error) {
 
 	respArr, errMsg, err := readAndConvert(socketKey, "SET")
 	framework.Log(function + " - Decoded response: " + fmt.Sprintf("% x", respArr))
-	
-	if err != nil{
+
+	if err != nil {
 		return errMsg, err
 	}
 
@@ -1074,6 +1090,7 @@ func setCalibrate(socketKey string) (string, error) {
 
 	return value, err
 }
+
 // Calibrates the camera.
 func setCalibrateDo(socketKey string) (string, error) {
 	function := "setCalibrateDo"
@@ -1089,8 +1106,8 @@ func setCalibrateDo(socketKey string) (string, error) {
 
 	respArr, errMsg, err := readAndConvert(socketKey, "SET")
 	framework.Log(function + " - Decoded response: " + fmt.Sprintf("% x", respArr))
-	
-	if err != nil{
+
+	if err != nil {
 		return errMsg, err
 	}
 
@@ -1128,6 +1145,7 @@ func setPTZDrive(socketKey string, action string) (string, error) {
 
 	return value, err
 }
+
 // Moves the camera left, right, up, down, or zooms in and out until a stop command is sent.
 // Pan_Tilt_Speed must be between 1 and 14
 // Zoom_Speed must be between 0 and 7
@@ -1139,18 +1157,18 @@ func setPTZDriveDo(socketKey string, action string) (string, error) {
 	actionValue := ""
 
 	err := json.Unmarshal([]byte(action), &responseMap)
-		if err != nil {
-			errMsg := function +  " - k4kl3kx - Error umarshaling action"
-			framework.AddToErrors(socketKey, errMsg)
-			return errMsg, errors.New(errMsg)
-		}
+	if err != nil {
+		errMsg := function + " - k4kl3kx - Error umarshaling action"
+		framework.AddToErrors(socketKey, errMsg)
+		return errMsg, errors.New(errMsg)
+	}
 	_, actionPresent := responseMap["action"]
 	_, zoomSpeedPresent := responseMap["zoom_speed"]
 	_, panTiltSpeedPresent := responseMap["pan_tilt_speed"]
 	if actionPresent {
 		actionValue = responseMap["action"].(string)
 	} else {
-		errMsg := function +  " - 6kdm38 - Did not pass an action in the PUT command"
+		errMsg := function + " - 6kdm38 - Did not pass an action in the PUT command"
 		framework.AddToErrors(socketKey, errMsg)
 		return errMsg, errors.New(errMsg)
 	}
@@ -1181,30 +1199,30 @@ func setPTZDriveDo(socketKey string, action string) (string, error) {
 
 	var pantiltHexStr, zoomHexStr string
 	switch actionValue {
-		case "up":
-			pantiltHexStr = "010000090000000081010601" + ptSpeeds + "0301" + "FF"
-		case "down":
-			pantiltHexStr = "010000090000000081010601" + ptSpeeds + "0302" + "FF"
-		case "left":
-			pantiltHexStr = "010000090000000081010601" + ptSpeeds + "0103" + "FF"
-		case "right":
-			pantiltHexStr = "010000090000000081010601" + ptSpeeds + "0203" + "FF"
-		case "pan stop":
-			pantiltHexStr = "0100000900000000810106010505" + "0303" + "FF"
-		case "in":
-			zoomHexStr = "010000060000000081010407" + "2" + zoomSpeedString + "FF"
-		case "out":
-			zoomHexStr = "010000060000000081010407" + "3" + zoomSpeedString + "FF"
-		case "zoom stop":
-			zoomHexStr = "010000060000000081010407" + "00" + "FF"
-		default:
-			errMsg := function +  " - mxb4n- Did not pass a valid action"
-			framework.AddToErrors(socketKey, errMsg)
-			return errMsg, errors.New(errMsg)
+	case "up":
+		pantiltHexStr = "010000090000000081010601" + ptSpeeds + "0301" + "FF"
+	case "down":
+		pantiltHexStr = "010000090000000081010601" + ptSpeeds + "0302" + "FF"
+	case "left":
+		pantiltHexStr = "010000090000000081010601" + ptSpeeds + "0103" + "FF"
+	case "right":
+		pantiltHexStr = "010000090000000081010601" + ptSpeeds + "0203" + "FF"
+	case "pan stop":
+		pantiltHexStr = "0100000900000000810106010505" + "0303" + "FF"
+	case "in":
+		zoomHexStr = "010000060000000081010407" + "2" + zoomSpeedString + "FF"
+	case "out":
+		zoomHexStr = "010000060000000081010407" + "3" + zoomSpeedString + "FF"
+	case "zoom stop":
+		zoomHexStr = "010000060000000081010407" + "00" + "FF"
+	default:
+		errMsg := function + " - mxb4n- Did not pass a valid action"
+		framework.AddToErrors(socketKey, errMsg)
+		return errMsg, errors.New(errMsg)
 	}
 
 	if pantiltHexStr != "" {
-		
+
 		sent := convertAndSend(socketKey, pantiltHexStr)
 
 		if !sent {
@@ -1215,8 +1233,8 @@ func setPTZDriveDo(socketKey string, action string) (string, error) {
 
 		respArr, errMsg, err := readAndConvert(socketKey, "SET")
 		framework.Log(function + " - Decoded pan/tilt drive response: " + fmt.Sprintf("% x", respArr))
-		
-		if err != nil{
+
+		if err != nil {
 			return errMsg, err
 		}
 
@@ -1240,8 +1258,8 @@ func setPTZDriveDo(socketKey string, action string) (string, error) {
 
 		respArr, errMsg, err := readAndConvert(socketKey, "SET")
 		framework.Log(function + " - Decoded zoom drive response: " + fmt.Sprintf("% x", respArr))
-		
-		if err != nil{
+
+		if err != nil {
 			return errMsg, err
 		}
 
@@ -1257,7 +1275,7 @@ func setPTZDriveDo(socketKey string, action string) (string, error) {
 	return "ok", nil
 }
 
-func setPTZAbsolute(socketKey string,coordinates string) (string, error) {
+func setPTZAbsolute(socketKey string, coordinates string) (string, error) {
 	function := "setPTZAbsolute"
 
 	value := "notok"
@@ -1280,6 +1298,7 @@ func setPTZAbsolute(socketKey string,coordinates string) (string, error) {
 
 	return value, err
 }
+
 // Moves the camera to specific coordinates for pan, tilt, and zoom. Ex: {"pan": value, "tilt": value, "zoom": value}
 func setPTZAbsoluteDo(socketKey string, coordinates string) (string, error) {
 	function := "setPTZAbsoluteDo"
@@ -1288,7 +1307,7 @@ func setPTZAbsoluteDo(socketKey string, coordinates string) (string, error) {
 	if coordinates != "null" {
 		err := json.Unmarshal([]byte(coordinates), &responseMap)
 		if err != nil {
-			errMsg := function +  " - i53jdx - Error umarshaling coordinates"
+			errMsg := function + " - i53jdx - Error umarshaling coordinates"
 			framework.AddToErrors(socketKey, errMsg)
 			return errMsg, errors.New(errMsg)
 		}
@@ -1317,8 +1336,8 @@ func setPTZAbsoluteDo(socketKey string, coordinates string) (string, error) {
 
 			respArr, errMsg, err := readAndConvert(socketKey, "SET")
 			framework.Log(function + " - Decoded pan/tilt response: " + fmt.Sprintf("% x", respArr))
-			
-			if err != nil{
+
+			if err != nil {
 				return errMsg, err
 			}
 			if len(respArr) > 100 {
@@ -1328,7 +1347,7 @@ func setPTZAbsoluteDo(socketKey string, coordinates string) (string, error) {
 				clearInterface(socketKey)
 				return "notok", errors.New(errMsg)
 			}
-		}else{
+		} else {
 			framework.Log("Pan/Tilt were not included in the PUT command")
 		}
 		if zoomPresent {
@@ -1345,8 +1364,8 @@ func setPTZAbsoluteDo(socketKey string, coordinates string) (string, error) {
 
 			respArr, errMsg, err := readAndConvert(socketKey, "SET")
 			framework.Log(function + " - Decoded zoom response: " + fmt.Sprintf("% x", respArr))
-			
-			if err != nil{
+
+			if err != nil {
 				return errMsg, err
 			}
 			if len(respArr) > 100 {
@@ -1356,11 +1375,11 @@ func setPTZAbsoluteDo(socketKey string, coordinates string) (string, error) {
 				clearInterface(socketKey)
 				return "notok", errors.New(errMsg)
 			}
-		}else{
+		} else {
 			framework.Log("Zoom was not included in the PUT command")
 		}
 	} else {
-		errMsg := function +  " - Did not pass coordinates in PUT command"
+		errMsg := function + " - Did not pass coordinates in PUT command"
 		framework.AddToErrors(socketKey, errMsg)
 		return errMsg, errors.New(errMsg)
 	}
@@ -1391,6 +1410,7 @@ func setAutoTracking(socketKey string, state string) (string, error) {
 
 	return value, err
 }
+
 // Sets autotracking to On or Off.
 func setAutoTrackingDo(socketKey string, state string) (string, error) {
 	function := "setAutoTrackingDo"
@@ -1423,7 +1443,7 @@ func setAutoTrackingDo(socketKey string, state string) (string, error) {
 
 	framework.Log(function + " - Decoded response: " + fmt.Sprintf("% x", respArr))
 
-	if err != nil{
+	if err != nil {
 		return errMsg, err
 	}
 
@@ -1443,6 +1463,8 @@ func healthCheck(socketKey string) (string, error) {
 	_, err := getSystemDo(socketKey)
 	returnStr := "true"
 	if err != nil && strings.Contains(err.Error(), "error sending command") {
+		returnStr = "no connection"
+	} else if err != nil {
 		returnStr = "false"
 	}
 	return `"` + returnStr + `"`, nil
@@ -1464,12 +1486,12 @@ func getSystemDo(socketKey string) (string, error) {
 
 	respArr, errMsg, err := readAndConvert(socketKey, "GET")
 
-	if err != nil{
+	if err != nil {
 		return errMsg, err
 	}
 
 	value := `"System responded"`
-	framework.Log(function + " - Decoded Response: "+ fmt.Sprintf("% x", respArr))
+	framework.Log(function + " - Decoded Response: " + fmt.Sprintf("% x", respArr))
 
 	// If we got here, the response was good, so successful return with the state indication
 	return fmt.Sprintf(value), nil
